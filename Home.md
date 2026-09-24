@@ -25,23 +25,25 @@ TensorFlowASR implements some automatic speech recognition architectures such as
 
 <!-- TOC -->
 
-*   [What's New?](#whats-new)
-*   [Table of Contents](#table-of-contents)
-*   [:yum: Supported Models](#yum-supported-models)
-    *   [Baselines](#baselines)
-    *   [Publications](#publications)
-*   [Installation](#installation)
-*   [Training & Testing Tutorial](#training--testing-tutorial)
-*   [Features Extraction](#features-extraction)
-*   [Augmentations](#augmentations)
-*   [TFLite Convertion](#tflite-convertion)
-*   [Pretrained Models](#pretrained-models)
-*   [Corpus Sources](#corpus-sources)
-    *   [English](#english)
-    *   [Vietnamese](#vietnamese)
-*   [How to contribute](#how-to-contribute)
-*   [References & Credits](#references--credits)
-*   [Contact](#contact)
+- [What's New?](#whats-new)
+- [Table of Contents](#table-of-contents)
+- [:yum: Supported Models](#yum-supported-models)
+  - [Baselines](#baselines)
+  - [Publications](#publications)
+- [Installation](#installation)
+- [Training \& Testing Tutorial](#training--testing-tutorial)
+- [Features Extraction](#features-extraction)
+- [Decoders](#decoders)
+- [Inference](#inference)
+- [Augmentations](#augmentations)
+- [TFLite Convertion](#tflite-convertion)
+- [Pretrained Models](#pretrained-models)
+- [Corpus Sources](#corpus-sources)
+  - [English](#english)
+  - [Vietnamese](#vietnamese)
+- [How to contribute](#how-to-contribute)
+- [References \& Credits](#references--credits)
+- [Contact](#contact)
 
 <!-- /TOC -->
 
@@ -49,37 +51,66 @@ TensorFlowASR implements some automatic speech recognition architectures such as
 
 ### Baselines
 
-*   **Transducer Models** (End2end models using RNNT Loss for training, currently supported Conformer, ContextNet, Streaming Transducer)
-*   **CTCModel** (End2end models using CTC Loss for training, currently supported DeepSpeech2, Jasper)
+- **Transducer Models** (End2end models using RNNT Loss for training, currently supported Conformer, ContextNet, Streaming Transducer)
+- **CTCModel** (End2end models using CTC Loss for training, currently supported DeepSpeech2, Jasper)
 
 ### Publications
 
-*   **Conformer Transducer** (Reference: <https://arxiv.org/abs/2005.08100>)
-    See [examples/models/transducer/conformer](./examples/models/transducer/conformer)
-*   **Streaming Conformer** (Reference: <http://arxiv.org/abs/2010.11395>)
-    See [examples/models/transducer/conformer](./examples/models/transducer/conformer)
-*   **ContextNet** (Reference: <http://arxiv.org/abs/2005.03191>)
-    See [examples/models/transducer/contextnet](./examples/models/transducer/contextnet)
-*   **RNN Transducer** (Reference: <https://arxiv.org/abs/1811.06621>)
-    See [examples/models/transducer/rnnt](./examples/models/transducer/rnnt)
-*   **Deep Speech 2** (Reference: <https://arxiv.org/abs/1512.02595>)
-    See [examples/models/ctc/deepspeech2](./examples/models/ctc/deepspeech2)
-*   **Jasper** (Reference: <https://arxiv.org/abs/1904.03288>)
-    See [examples/models/ctc/jasper](./examples/models/ctc/jasper)
+- **Conformer Transducer** (Reference: [https://arxiv.org/abs/2005.08100](https://arxiv.org/abs/2005.08100))
+  See [examples/models/transducer/conformer](./examples/models/transducer/conformer)
+- **Streaming Conformer** (Reference: [http://arxiv.org/abs/2010.11395](http://arxiv.org/abs/2010.11395))
+  See [examples/models/transducer/conformer](./examples/models/transducer/conformer)
+- **ContextNet** (Reference: [http://arxiv.org/abs/2005.03191](http://arxiv.org/abs/2005.03191))
+  See [examples/models/transducer/contextnet](./examples/models/transducer/contextnet)
+- **RNN Transducer** (Reference: [https://arxiv.org/abs/1811.06621](https://arxiv.org/abs/1811.06621))
+  See [examples/models/transducer/rnnt](./examples/models/transducer/rnnt)
+- **Deep Speech 2** (Reference: [https://arxiv.org/abs/1512.02595](https://arxiv.org/abs/1512.02595))
+  See [examples/models/ctc/deepspeech2](./examples/models/ctc/deepspeech2)
+- **Jasper** (Reference: [https://arxiv.org/abs/1904.03288](https://arxiv.org/abs/1904.03288))
+  See [examples/models/ctc/jasper](./examples/models/ctc/jasper)
 
 ## Installation
 
 For training and testing, you should use `git clone` for installing necessary packages from other authors (`ctc_decoders`, `rnnt_loss`, etc.)
 
-**NOTE ONLY FOR APPLE SILICON**: TensorFlowASR requires python >= 3.12
+TensorFlowASR uses [uv](https://docs.astral.sh/uv/) as its package manager and requires python 3.12 or 3.13.
 
-See the `requirements.[extra].txt` files for extra dependencies
+A plain `uv sync` installs `tensorflow` + `tensorflow-text`, which is all that CPU
+and Apple Silicon need. Accelerators are opt-in extras:
 
 ```bash
 git clone https://github.com/TensorSpeech/TensorFlowASR.git
 cd TensorFlowASR
-./setup.sh [apple|tpu|gpu] [dev]
+uv sync                 # CPU / Apple Silicon
+uv sync --extra cuda    # NVIDIA GPU
+uv sync --extra dev     # add the development tooling
 ```
+
+Extras are declared in `pyproject.toml`:
+
+| Extra  | Contents |
+| ------ | -------- |
+| _(none)_ | `tensorflow` + `tensorflow-text`, works on CPU and Apple Silicon |
+| `cuda` | `tensorflow[and-cuda]` for NVIDIA GPUs |
+| `dev`  | `pytest`, `ruff`, `pre-commit`, plotting and export tooling |
+
+Run commands inside the environment with `uv run`, e.g. `uv run pytest` or
+`uv run tensorflow_asr --help`.
+
+**Cloud TPU** is not an extra:
+
+```bash
+uv sync && ./scripts/install_tpu.sh
+```
+
+`tensorflow-tpu` ships its own `tensorflow` distribution, and `tensorflow` is a base
+dependency, so an extra adding it would install both and leave whichever landed last in
+place. The script uninstalls the stock build first, then installs the TPU one. Re-run it
+after any later `uv sync`, which puts the stock `tensorflow` back.
+
+> **TPU note:** `tensorflow-tpu` ships its own `tensorflow` distribution and
+> overwrites the base one. This matches the previous `setup.sh tpu` behaviour,
+> which uninstalled `tensorflow` and force-installed `tensorflow-tpu` over it.
 
 **Running in a container**
 
@@ -87,10 +118,11 @@ cd TensorFlowASR
 docker-compose up -d
 ```
 
+
 ## Training & Testing Tutorial
 
-*   For training, please read [tutorial\_training](./docs/tutorials/training)
-*   For testing, please read [tutorial\_testing](./docs/tutorials/testing)
+- For training, please read [tutorial_training](./docs/tutorials/training)
+- For testing, please read [tutorial_testing](./docs/tutorials/testing)
 
 **FYI**: Keras builtin training uses **infinite dataset**, which avoids the potential last partial batch.
 
@@ -98,7 +130,21 @@ See [examples](./examples/) for some predefined ASR models and results
 
 ## Features Extraction
 
-See [features\_extraction](./tensorflow_asr/features/README)
+See [features_extraction](./tensorflow_asr/features/README)
+
+## Decoders
+
+Greedy and beam search decoding for CTC and Transducer models, including the ALSD++ transducer beam search
+
+See [decoders](./docs/decoders)
+
+## Inference
+
+`ASRInference` transcribes with either a checkpoint or an exported tflite model, in one pass or
+streaming chunk by chunk
+
+See [inferences](./docs/inferences), and [examples/inferences](./examples/inferences/) for
+runnable scripts including a live microphone
 
 ## Augmentations
 
@@ -108,7 +154,7 @@ See [augmentations](./tensorflow_asr/augmentations/README)
 
 After converting to tflite, the tflite model is like a function that transforms directly from an **audio signal** to **text and tokens**
 
-See [tflite\_convertion](./docs/tutorials/tflite)
+See [tflite_convertion](./docs/tutorials/tflite)
 
 ## Pretrained Models
 
@@ -121,7 +167,7 @@ See the results on each example folder, e.g. [./examples/models//transducer/conf
 | **Name**     | **Source**                                                         | **Hours** |
 | :----------- | :----------------------------------------------------------------- | :-------- |
 | LibriSpeech  | [LibriSpeech](http://www.openslr.org/12)                           | 970h      |
-| Common Voice | <https://commonvoice.mozilla.org> | 1932h     |
+| Common Voice | [https://commonvoice.mozilla.org](https://commonvoice.mozilla.org) | 1932h     |
 
 ### Vietnamese
 
@@ -130,22 +176,22 @@ See the results on each example folder, e.g. [./examples/models//transducer/conf
 | Vivos                                  | [https://ailab.hcmus.edu.vn/vivos](https://www.kaggle.com/datasets/kynthesis/vivos-vietnamese-speech-corpus-for-asr) | 15h       |
 | InfoRe Technology 1                    | [InfoRe1 (passwd: BroughtToYouByInfoRe)](https://files.huylenguyen.com/datasets/infore/25hours.zip)                  | 25h       |
 | InfoRe Technology 2 (used in VLSP2019) | [InfoRe2 (passwd: BroughtToYouByInfoRe)](https://files.huylenguyen.com/datasets/infore/audiobooks.zip)               | 415h      |
-| VietBud500                             | <https://huggingface.co/datasets/linhtran92/viet_bud500>     | 500h      |
+| VietBud500                             | [https://huggingface.co/datasets/linhtran92/viet_bud500](https://huggingface.co/datasets/linhtran92/viet_bud500)     | 500h      |
 
 ## How to contribute
 
-1.  Fork the project
-2.  [Install for development](#installing-for-development)
-3.  Create a branch
-4.  Make a pull request to this repo
+1. Fork the project
+2. [Install for development](#installing-for-development)
+3. Create a branch
+4. Make a pull request to this repo
 
 ## References & Credits
 
-1.  [NVIDIA OpenSeq2Seq Toolkit](https://github.com/NVIDIA/OpenSeq2Seq)
-2.  <https://github.com/noahchalifour/warp-transducer>
-3.  [Sequence Transduction with Recurrent Neural Network](https://arxiv.org/abs/1211.3711)
-4.  [End-to-End Speech Processing Toolkit in PyTorch](https://github.com/espnet/espnet)
-5.  <https://github.com/iankur/ContextNet>
+1. [NVIDIA OpenSeq2Seq Toolkit](https://github.com/NVIDIA/OpenSeq2Seq)
+2. [https://github.com/noahchalifour/warp-transducer](https://github.com/noahchalifour/warp-transducer)
+3. [Sequence Transduction with Recurrent Neural Network](https://arxiv.org/abs/1211.3711)
+4. [End-to-End Speech Processing Toolkit in PyTorch](https://github.com/espnet/espnet)
+5. [https://github.com/iankur/ContextNet](https://github.com/iankur/ContextNet)
 
 ## Contact
 
